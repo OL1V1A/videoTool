@@ -1,0 +1,17 @@
+{
+  "name": "VideoTool",
+  "outputfilename": "视频工具箱.exe",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev": "",
+  "author": {
+    "name": "WorkBuddy",
+    "email": ""
+  },
+  "info": {
+    "companyName": "WorkBuddy",
+    "productName": "视频工具箱",
+    "productVersion": "1.0.0",
+    "copyright": "© 2026 WorkBuddy"
+  }
+}

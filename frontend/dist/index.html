@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>视频工具箱</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- 侧边栏 -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-logo">🎬</span>
+        <span class="brand-name">视频工具箱</span>
+      </div>
+      <nav class="nav">
+        <button class="nav-item active" data-view="info">📄 视频信息</button>
+        <button class="nav-item" data-view="transcode">🔁 格式转码</button>
+        <button class="nav-item" data-view="compress">🗜️ 视频压缩</button>
+        <button class="nav-item" data-view="trim">✂️ 片段截取</button>
+        <button class="nav-item" data-view="shot">🖼️ 截图 / GIF</button>
+        <button class="nav-item" data-view="merge">📚 视频合并</button>
+        <button class="nav-item" data-view="audio">🎵 音轨替换</button>
+        <button class="nav-item" data-view="music">🎧 音乐转换</button>
+        <button class="nav-item" data-view="record">📹 屏幕录像</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div id="ffStatus" class="ff-status">正在检测 ffmpeg…</div>
+        <div id="gpuStatus" class="hint">正在检测 GPU…</div>
+        <div class="hint">基于 Wails + ffmpeg</div>
+      </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="content">
+      <header class="topbar">
+        <h1 id="viewTitle">视频信息</h1>
+        <p id="viewDesc" class="subtitle">查看视频的编码、分辨率、时长等基本信息</p>
+      </header>
+
+      <!-- 视频信息 -->
+      <section class="view" id="view-info">
+        <div class="card">
+          <div class="file-row">
+            <input type="text" id="info-input" class="text-input" placeholder="未选择文件" readonly />
+            <button class="btn" data-select="info">选择文件</button>
+          </div>
+          <div id="infoResult" class="info-grid hidden"></div>
+        </div>
+      </section>
+
+      <!-- 格式转码 -->
+      <section class="view hidden" id="view-transcode">
+        <div class="card">
+          <div class="file-row">
+            <input type="text" id="tc-input" class="text-input" placeholder="选择要转码的视频" readonly />
+            <button class="btn" data-select="tc">选择文件</button>
+          </div>
+          <div id="tc-info" class="mini-info"></div>
+          <div class="form-grid">
+            <label class="field">
+              <span>视频编码器</span>
+              <select id="tc-vcodec">
+                <option value="libx264">H.264 (libx264)</option>
+                <option value="libx265">H.265 / HEVC (libx265)</option>
+                <option value="vp9">VP9</option>
+                <option value="mpeg4">MPEG-4</option>
+                <option value="copy">直接复制 (copy)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>音频编码器</span>
+              <select id="tc-acodec">
+                <option value="aac">AAC</option>
+                <option value="mp3">MP3</option>
+                <option value="opus">Opus</option>
+                <option value="copy">直接复制 (copy)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>目标分辨率</span>
+              <select id="tc-res">
+                <option value="">保持原始</option>
+                <option value="1920:1080">1920 × 1080</option>
+                <option value="1280:720">1280 × 720</option>
+                <option value="854:480">854 × 480</option>
+                <option value="640:360">640 × 360</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>封装格式</span>
+              <select id="tc-fmt">
+                <option value="mp4">MP4</option>
+                <option value="mkv">MKV</option>
+                <option value="mov">MOV</option>
+                <option value="webm">WebM</option>
+                <option value="avi">AVI</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>硬件加速 (GPU)</span>
+              <select id="tc-hw"><option value="off">关闭（CPU 软件编码）</option></select>
+            </label>
+            <label class="field">
+              <span>CPU 编码线程数（0=自动）</span>
+              <select id="tc-threads">
+                <option value="0" selected>0（自动 / 默认）</option>
+                <option value="1">1 线程</option>
+                <option value="2">2 线程</option>
+                <option value="4">4 线程</option>
+                <option value="6">6 线程</option>
+                <option value="8">8 线程</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>硬件质量模式</span>
+              <select id="tc-hwmode">
+                <option value="cq">速度优先（自动码率，推荐）</option>
+                <option value="qvbr">体积优先（自适应质量，较慢）</option>
+                <option value="vbr">目标码率（VBR）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>视频码率 (kbps，0=默认/自动估算)</span>
+              <input type="number" id="tc-vbr" min="0" step="100" value="0" />
+            </label>
+            <label class="field">
+              <span>音频码率 (kbps，0=默认)</span>
+              <input type="number" id="tc-abr" min="0" step="32" value="0" />
+            </label>
+            <label class="field">
+              <span>帧率 FPS (0=保持)</span>
+              <input type="number" id="tc-fps" min="0" step="1" value="0" />
+            </label>
+            <label class="field">
+              <span>旋转角度</span>
+              <select id="tc-rotate">
+                <option value="0">不旋转</option>
+                <option value="90">顺时针 90°</option>
+                <option value="180">180°</option>
+                <option value="270">顺时针 270°</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>裁剪 crop (宽:高:x:y，空=不裁剪)</span>
+              <input type="text" id="tc-crop" placeholder="如 640:480:100:50" />
+            </label>
+            <label class="field">
+              <span>色彩空间</span>
+              <select id="tc-colorspace">
+                <option value="709" selected>BT.709</option>
+                <option value="srgb">sRGB</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>色彩范围</span>
+              <select id="tc-colorrange">
+                <option value="full" selected>Full (0-255)</option>
+                <option value="limited">Limited (16-235)</option>
+              </select>
+            </label>
+          </div>
+          <div class="file-row">
+            <input type="text" id="tc-output" class="text-input" placeholder="输出文件路径" />
+            <button class="btn" data-output="tc">选择位置</button>
+          </div>
+          <button class="btn btn-primary" id="tc-start">开始转码</button>
+        </div>
+      </section>
+
+      <!-- 视频压缩 -->
+      <section class="view hidden" id="view-compress">
+        <div class="card">
+          <div class="file-row">
+            <input type="text" id="cp-input" class="text-input" placeholder="选择要压缩的视频" readonly />
+            <button class="btn" data-select="cp">选择文件</button>
+          </div>
+          <div id="cp-info" class="mini-info"></div>
+          <div class="seg-bar" id="cp-video-bar">
+            <div class="seg-bubble" id="cp-video-bub-start">0.0s</div>
+            <div class="seg-bubble" id="cp-video-bub-end">0.0s</div>
+            <div class="seg-track" id="cp-video-track">
+              <div class="seg-selection" id="cp-video-selection"></div>
+              <div class="seg-handle" id="cp-video-h-start" title="拖动设置视频起点"></div>
+              <div class="seg-handle" id="cp-video-h-end" title="拖动设置视频终点"></div>
+            </div>
+            <div class="seg-foot" id="cp-video-foot"></div>
+          </div>
+          <div class="form-grid">
+            <label class="field slider-field">
+              <span>压缩强度 (CRF)：<b id="cp-crf-val">23</b></span>
+              <input type="range" id="cp-crf" min="18" max="32" value="23" />
+              <small>数值越大压缩越狠、画质越低</small>
+            </label>
+            <label class="field">
+              <span>编码速度</span>
+              <select id="cp-preset">
+                <option value="veryfast">极快 (veryfast)</option>
+                <option value="fast">快 (fast)</option>
+                <option value="medium" selected>中等 (medium)</option>
+                <option value="slow">慢 (slow)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>目标分辨率</span>
+              <select id="cp-res">
+                <option value="">保持原始</option>
+                <option value="1920:1080">1920 × 1080</option>
+                <option value="1280:720">1280 × 720</option>
+                <option value="854:480">854 × 480</option>
+                <option value="640:360">640 × 360</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>输出格式</span>
+              <select id="cp-fmt">
+                <option value="mp4" selected>MP4 (H.264 + AAC)</option>
+                <option value="mkv">MKV (H.264 + AAC)</option>
+                <option value="mov">MOV (H.264 + AAC)</option>
+                <option value="avi">AVI (H.264 + AAC)</option>
+                <option value="flv">FLV (H.264 + AAC)</option>
+                <option value="webm">WebM (VP9 + Opus)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>硬件加速 (GPU)</span>
+              <select id="cp-hw"><option value="off">关闭（CPU 软件编码）</option></select>
+            </label>
+            <label class="field">
+              <span>CPU 编码线程数（0=自动）</span>
+              <select id="cp-threads">
+                <option value="0" selected>0（自动 / 默认）</option>
+                <option value="1">1 线程</option>
+                <option value="2">2 线程</option>
+                <option value="4">4 线程</option>
+                <option value="6">6 线程</option>
+                <option value="8">8 线程</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>硬件质量模式</span>
+              <select id="cp-hwmode">
+                <option value="cq">速度优先（自动码率，推荐）</option>
+                <option value="qvbr">体积优先（自适应质量，较慢）</option>
+                <option value="vbr">目标码率（VBR）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>目标码率 (kbps，0=自动估算)</span>
+              <input type="number" id="cp-hwbr" min="0" step="100" value="0" />
+            </label>
+            <label class="field">
+              <span>音频码率 (kbps，0=默认)</span>
+              <input type="number" id="cp-abr" min="0" step="32" value="0" />
+            </label>
+            <label class="field">
+              <span>帧率 FPS (0=保持)</span>
+              <input type="number" id="cp-fps" min="0" step="1" value="0" />
+            </label>
+            <label class="field">
+              <span>色彩空间</span>
+              <select id="cp-colorspace">
+                <option value="709" selected>BT.709</option>
+                <option value="srgb">sRGB</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>色彩范围</span>
+              <select id="cp-colorrange">
+                <option value="full" selected>Full (0-255)</option>
+                <option value="limited">Limited (16-235)</option>
+              </select>
+            </label>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">音轨替换（可选，留空则保留原音轨）</div>
+            <div class="file-row">
+              <input type="text" id="cp-audio" class="text-input" placeholder="未选择音频（保留原音轨）" readonly />
+              <button class="btn" id="cp-select-audio">选择音频</button>
+              <button class="btn" id="cp-clear-audio">清除</button>
+            </div>
+            <div id="cp-audio-info" class="mini-info"></div>
+            <div class="seg-bar" id="cp-audio-bar">
+              <div class="seg-bubble" id="cp-audio-bub-start">0.0s</div>
+              <div class="seg-bubble" id="cp-audio-bub-end">0.0s</div>
+              <div class="seg-track" id="cp-audio-track">
+                <div class="seg-selection" id="cp-audio-selection"></div>
+                <div class="seg-handle" id="cp-audio-h-start" title="拖动设置音频起点"></div>
+                <div class="seg-handle" id="cp-audio-h-end" title="拖动设置音频终点"></div>
+              </div>
+              <div class="seg-foot" id="cp-audio-foot"></div>
+            </div>
+            <div class="seg-tip">拖动两端圆点选择音频片段（0.1 秒精度），终点拖到最右端表示用到结尾</div>
+          </div>
+          <div class="file-row">
+            <input type="text" id="cp-output" class="text-input" placeholder="输出文件路径" />
+            <button class="btn" data-output="cp">选择位置</button>
+          </div>
+          <button class="btn btn-primary" id="cp-start">开始压缩</button>
+        </div>
+      </section>
+
+      <!-- 片段截取 -->
+      <section class="view hidden" id="view-trim">
+        <div class="card">
+          <div class="file-row">
+            <input type="text" id="tr-input" class="text-input" placeholder="选择要截取的视频" readonly />
+            <button class="btn" data-select="tr">选择文件</button>
+          </div>
+          <div id="tr-info" class="mini-info"></div>
+          <div class="form-grid">
+            <label class="field">
+              <span>开始时间（秒）</span>
+              <input type="number" id="tr-start" min="0" step="0.1" value="0" />
+            </label>
+            <label class="field">
+              <span>截取时长（秒，0=到结尾）</span>
+              <input type="number" id="tr-duration" min="0" step="0.1" value="10" />
+            </label>
+            <label class="field checkbox-field">
+              <input type="checkbox" id="tr-reencode" checked />
+              <span>重新编码（更精准，速度较慢）</span>
+            </label>
+            <label class="field">
+              <span>硬件加速 (GPU)</span>
+              <select id="tr-hw"><option value="off">关闭（CPU 软件编码）</option></select>
+            </label>
+            <label class="field">
+              <span>CPU 编码线程数（0=自动）</span>
+              <select id="tr-threads">
+                <option value="0" selected>0（自动 / 默认）</option>
+                <option value="1">1 线程</option>
+                <option value="2">2 线程</option>
+                <option value="4">4 线程</option>
+                <option value="6">6 线程</option>
+                <option value="8">8 线程</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>硬件质量模式</span>
+              <select id="tr-hwmode">
+                <option value="cq">速度优先（自动码率，推荐）</option>
+                <option value="qvbr">体积优先（自适应质量，较慢）</option>
+                <option value="vbr">目标码率（VBR）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>目标码率 (kbps，0=自动估算)</span>
+              <input type="number" id="tr-hwbr" min="0" step="100" value="0" />
+            </label>
+            <label class="field">
+              <span>裁剪 crop (宽:高:x:y，空=不裁剪)</span>
+              <input type="text" id="tr-crop" placeholder="如 640:480:100:50" />
+            </label>
+          </div>
+          <div class="file-row">
+            <input type="text" id="tr-output" class="text-input" placeholder="输出文件路径" />
+            <button class="btn" data-output="tr">选择位置</button>
+          </div>
+          <button class="btn btn-primary" id="tr-start">开始截取片段</button>
+        </div>
+      </section>
+
+      <!-- 截图 / GIF（合并模块） -->
+      <section class="view hidden" id="view-shot">
+        <div class="card">
+          <div class="file-row">
+            <input type="text" id="sh-input" class="text-input" placeholder="选择视频文件" readonly />
+            <button class="btn" data-select="sh">选择视频</button>
+          </div>
+          <div id="sh-info" class="mini-info"></div>
+
+          <!-- A. 单张截图 -->
+          <h3 class="block-title">① 视频截图（单张）</h3>
+          <div class="form-grid">
+            <label class="field">
+              <span>截图时间点（秒）</span>
+              <input type="number" id="fr-time" min="0" step="0.1" value="0" />
+            </label>
+            <div class="file-row">
+              <input type="text" id="fr-output" class="text-input" placeholder="截图输出 (.png)" />
+              <button class="btn" data-output="fr">选择位置</button>
+            </div>
+          </div>
+          <button class="btn" id="fr-start">提取截图</button>
+
+          <hr class="divider" />
+
+          <!-- B. 批量截图 -->
+          <h3 class="block-title">② 批量截图（按间隔）</h3>
+          <div class="form-grid">
+            <label class="field">
+              <span>间隔（秒）</span>
+              <input type="number" id="bf-int" min="0.1" step="0.5" value="5" />
+            </label>
+            <label class="field">
+              <span>截图数量</span>
+              <input type="number" id="bf-count" min="1" step="1" value="10" />
+            </label>
+            <label class="field">
+              <span>缩放宽度（0=原尺寸）</span>
+              <input type="number" id="bf-width" min="0" step="50" value="0" />
+            </label>
+            <div class="file-row">
+              <input type="text" id="bf-output" class="text-input" placeholder="输出模式，如 C:/out/thumb_%03d.png" />
+              <button class="btn" id="bf-default">默认命名</button>
+            </div>
+          </div>
+          <button class="btn" id="bf-start">批量截图</button>
+
+          <hr class="divider" />
+
+          <!-- C. 转 GIF -->
+          <h3 class="block-title">③ 视频转 GIF</h3>
+          <div class="form-grid">
+            <label class="field">
+              <span>起始时间（秒）</span>
+              <input type="number" id="gif-start" min="0" step="0.1" value="0" />
+            </label>
+            <label class="field">
+              <span>时长（秒，0=到结尾）</span>
+              <input type="number" id="gif-dur" min="0" step="0.1" value="3" />
+            </label>
+            <label class="field">
+              <span>缩放宽度（0=原尺寸）</span>
+              <input type="number" id="gif-width" min="0" step="50" value="480" />
+            </label>
+            <label class="field">
+              <span>帧率 FPS</span>
+              <input type="number" id="gif-fps" min="1" step="1" value="12" />
+            </label>
+            <label class="field">
+              <span>循环次数（0=无限）</span>
+              <input type="number" id="gif-loop" min="0" step="1" value="0" />
+            </label>
+            <label class="field checkbox-field">
+              <input type="checkbox" id="gif-opt" checked />
+              <span>调色板优化（画质更好、体积更小）</span>
+            </label>
+            <div class="file-row">
+              <input type="text" id="gif-output" class="text-input" placeholder="GIF 输出 (.gif)" />
+              <button class="btn" data-output="gif">选择位置</button>
+            </div>
+          </div>
+          <button class="btn btn-primary" id="gif-start">开始转 GIF</button>
+        </div>
+      </section>
+
+      <!-- 视频合并 -->
+      <section class="view hidden" id="view-merge">
+        <div class="card">
+          <div class="file-row">
+            <button class="btn" id="mg-add">➕ 添加视频文件</button>
+            <span class="hint-inline">按顺序拼接，可多次添加</span>
+          </div>
+          <div id="mg-list" class="file-list"></div>
+          <div class="form-grid">
+            <label class="field">
+              <span>合并方式</span>
+              <select id="mg-method">
+                <option value="reencode">重新编码拼接（兼容性好）</option>
+                <option value="copy">快速拼接（不重编码，需格式一致）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>输出封装</span>
+              <select id="mg-fmt">
+                <option value="mp4">MP4</option>
+                <option value="mkv">MKV</option>
+                <option value="mov">MOV</option>
+                <option value="avi">AVI</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>视频编码器（重编码时）</span>
+              <select id="mg-vcodec">
+                <option value="libx264">H.264 (libx264)</option>
+                <option value="libx265">H.265 (libx265)</option>
+                <option value="copy">直接复制</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>硬件加速 (GPU)</span>
+              <select id="mg-hw"><option value="off">关闭（CPU 软件编码）</option></select>
+            </label>
+            <label class="field">
+              <span>CPU 编码线程数（0=自动）</span>
+              <select id="mg-threads">
+                <option value="0" selected>0（自动 / 默认）</option>
+                <option value="1">1 线程</option>
+                <option value="2">2 线程</option>
+                <option value="4">4 线程</option>
+                <option value="6">6 线程</option>
+                <option value="8">8 线程</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>硬件质量模式</span>
+              <select id="mg-hwmode">
+                <option value="cq">速度优先（自动码率，推荐）</option>
+                <option value="qvbr">体积优先（自适应质量，较慢）</option>
+                <option value="vbr">目标码率（VBR）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>目标码率 (kbps，0=自动估算)</span>
+              <input type="number" id="mg-hwbr" min="0" step="100" value="0" />
+            </label>
+            <label class="field">
+              <span>统一分辨率（重编码时，空=保持）</span>
+              <select id="mg-res">
+                <option value="">保持原始</option>
+                <option value="1920:1080">1920 × 1080</option>
+                <option value="1280:720">1280 × 720</option>
+                <option value="854:480">854 × 480</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>音频编码器（重编码时）</span>
+              <select id="mg-acodec">
+                <option value="aac">AAC</option>
+                <option value="mp3">MP3</option>
+                <option value="copy">直接复制</option>
+              </select>
+            </label>
+          </div>
+          <div class="file-row">
+            <input type="text" id="mg-output" class="text-input" placeholder="输出文件路径" />
+            <button class="btn" data-output="mg">选择位置</button>
+          </div>
+          <button class="btn btn-primary" id="mg-start">开始合并</button>
+        </div>
+      </section>
+
+      <!-- 音轨替换 -->
+      <section class="view hidden" id="view-audio">
+        <div class="card">
+          <div class="file-row">
+            <input type="text" id="au-input" class="text-input" placeholder="选择视频文件" readonly />
+            <button class="btn" data-select="au">选择视频</button>
+          </div>
+          <div id="au-info" class="mini-info"></div>
+          <div class="file-row">
+            <input type="text" id="au-audio" class="text-input" placeholder="选择新的音频文件（可选）" readonly />
+            <button class="btn" id="au-select-audio">选择音频</button>
+          </div>
+          <div class="form-grid">
+            <label class="field checkbox-field">
+              <input type="checkbox" id="au-remove" />
+              <span>仅移除原音轨（输出静音视频）</span>
+            </label>
+            <label class="field">
+              <span>输出封装</span>
+              <select id="au-fmt">
+                <option value="mp4">MP4</option>
+                <option value="mkv">MKV</option>
+                <option value="mov">MOV</option>
+              </select>
+            </label>
+          </div>
+          <div class="file-row">
+            <input type="text" id="au-output" class="text-input" placeholder="输出文件路径" />
+            <button class="btn" data-output="au">选择位置</button>
+          </div>
+          <button class="btn btn-primary" id="au-start">开始处理</button>
+        </div>
+      </section>
+
+      <!-- 屏幕录像 -->
+      <section class="view hidden" id="view-record">
+        <div class="card">
+          <div class="form-grid">
+            <label class="field">
+              <span>录制来源</span>
+              <select id="rc-source">
+                <option value="desktop">全屏</option>
+                <option value="region">指定区域</option>
+                <option value="window">指定窗口</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>画质预设</span>
+              <select id="rc-quality">
+                <option value="">自定义（按下方设置）</option>
+                <option value="high">高清 (60fps / 12Mbps)</option>
+                <option value="medium" selected>标清 (30fps / 6Mbps)</option>
+                <option value="low">流畅 (15fps / 2.5Mbps)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>帧率 FPS</span>
+              <input type="number" id="rc-fps" min="1" step="1" value="30" />
+            </label>
+            <label class="field">
+              <span>录制音频</span>
+              <select id="rc-audio"><option value="">不录制</option></select>
+            </label>
+            <label class="field">
+              <span>视频编码器</span>
+              <select id="rc-vcodec">
+                <option value="libx264">H.264 (libx264)</option>
+                <option value="h264_nvenc">NVIDIA H.264 (NVENC)</option>
+                <option value="h264_qsv">Intel H.264 (QSV)</option>
+                <option value="h264_amf">AMD H.264 (AMF)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>CPU 编码线程数（0=自动）</span>
+              <select id="rc-threads">
+                <option value="0" selected>0（自动 / 默认）</option>
+                <option value="1">1 线程</option>
+                <option value="2">2 线程</option>
+                <option value="4">4 线程</option>
+                <option value="6">6 线程</option>
+                <option value="8">8 线程</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>视频码率 (kbps)</span>
+              <input type="number" id="rc-vbr" min="0" step="500" value="6000" />
+            </label>
+          </div>
+          <div id="rc-region" class="form-grid hidden">
+            <label class="field"><span>区域 X</span><input type="number" id="rc-x" min="0" step="1" value="0" /></label>
+            <label class="field"><span>区域 Y</span><input type="number" id="rc-y" min="0" step="1" value="0" /></label>
+            <label class="field"><span>区域宽</span><input type="number" id="rc-w" min="1" step="1" value="800" /></label>
+            <label class="field"><span>区域高</span><input type="number" id="rc-h" min="1" step="1" value="600" /></label>
+          </div>
+          <div id="rc-window-wrap" class="win-row hidden">
+            <label class="field win-select-field">
+              <span>选择窗口</span>
+              <select id="rc-window"><option value="">（点击右侧刷新获取窗口列表）</option></select>
+            </label>
+            <button class="btn" id="rc-refresh-win">🔄 刷新窗口列表</button>
+          </div>
+          <div class="file-row">
+            <input type="text" id="rc-output" class="text-input" placeholder="输出文件路径 (.mp4)" />
+            <button class="btn" data-output="rc">选择位置</button>
+          </div>
+          <div class="btn-row rec-controls">
+            <button class="btn btn-primary" id="rc-start">● 开始录制</button>
+            <button class="btn" id="rc-stop" disabled>■ 停止录制</button>
+            <span id="rc-timer" class="rec-timer">00:00</span>
+          </div>
+          <p class="hint-inline">提示：录制使用 ffmpeg gdigrab 抓取屏幕；若点击开始后几秒提示失败，请按提示检查来源/编码/音频设备。窗口录制按窗口的真实矩形区域精确捕获（录制过程中请保持窗口位置不动）。</p>
+          <p id="rc-err" class="rec-err hidden"></p>
+        </div>
+      </section>
+
+      <!-- 音乐格式转换 -->
+      <section class="view hidden" id="view-music">
+        <div class="card">
+          <div class="file-row">
+            <input type="text" id="mu-input" class="text-input" placeholder="选择 .ncm 或常见音频文件" readonly />
+            <button class="btn" data-select="mu">选择音乐</button>
+          </div>
+          <div id="mu-info" class="mini-info"></div>
+          <div class="form-grid">
+            <label class="field">
+              <span>目标格式</span>
+              <select id="mu-fmt">
+                <option value="mp3">MP3（有损，通用）</option>
+                <option value="m4a">M4A / AAC（有损，苹果）</option>
+                <option value="flac">FLAC（无损压缩）</option>
+                <option value="wav">WAV（无损 PCM）</option>
+                <option value="ogg">OGG Vorbis（有损）</option>
+                <option value="opus">Opus（有损，高压缩）</option>
+                <option value="aac">AAC (ADTS)</option>
+                <option value="original">仅解密导出原始音频</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>音频码率 (kbps，0=自动)</span>
+              <input type="number" id="mu-bitrate" min="0" max="320" step="32" value="0" />
+            </label>
+            <label class="field">
+              <span>采样率 (Hz，0=保持)</span>
+              <select id="mu-sr">
+                <option value="0">保持原始</option>
+                <option value="48000">48000 Hz</option>
+                <option value="44100">44100 Hz</option>
+                <option value="32000">32000 Hz</option>
+                <option value="22050">22050 Hz</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>声道</span>
+              <select id="mu-ch">
+                <option value="0">保持原始</option>
+                <option value="2">立体声</option>
+                <option value="1">单声道</option>
+              </select>
+            </label>
+          </div>
+          <div class="file-row">
+            <input type="text" id="mu-output" class="text-input" placeholder="输出文件路径" />
+            <button class="btn" data-output="mu">选择位置</button>
+          </div>
+          <button class="btn btn-primary" id="mu-start">开始转换</button>
+          <p class="hint-inline">支持解析网易云 .ncm（内部多为 MP3/FLAC）后转换为常见播放格式；也支持普通音频互转。全部在本地完成，不会上传文件。</p>
+          <div class="sub-card">
+            <div class="sub-card-title">批量转换（源目录下所有 .ncm）</div>
+            <div class="file-row">
+              <input type="text" id="mu-batch-src" class="text-input" placeholder="源目录（包含 .ncm 文件）" readonly />
+              <button class="btn" id="mu-batch-src-btn">选择源目录</button>
+            </div>
+            <div class="file-row">
+              <input type="text" id="mu-batch-out" class="text-input" placeholder="输出目录（可直接输入新路径）" />
+              <button class="btn" id="mu-batch-out-btn">选择输出目录</button>
+            </div>
+            <p class="hint-inline">复用上方目标格式 / 码率 / 采样率 / 声道设置；输出文件名与源文件相同，仅扩展名不同。单个失败不影响其它文件。</p>
+            <button class="btn btn-primary" id="mu-batch-start">开始批量转换</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 进度与日志 -->
+      <section class="bottom-panel">
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+          <div class="progress-text" id="progText">就绪</div>
+        </div>
+        <div class="log" id="log"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    // 兜底诊断：若 10 秒后前端仍未初始化（例如脚本加载失败），给出明确提示而非无限“检测中”
+    setTimeout(function () {
+      var el = document.getElementById('ffStatus');
+      if (el && el.textContent.indexOf('检测') >= 0) {
+        el.textContent = '⚠️ 前端脚本未能启动，请按 F12 查看控制台报错';
+        el.className = 'ff-status bad';
+      }
+    }, 10000);
+  </script>
+</body>
+</html>
