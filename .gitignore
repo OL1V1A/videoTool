@@ -1,4 +1,6 @@
 .git
 .workbuddy
 *.exe
+!runtime/ffmpeg.exe
+!runtime/ffprobe.exe
 build/

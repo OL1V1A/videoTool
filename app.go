@@ -81,8 +81,15 @@ func (a *App) startup(ctx context.Context) {
 	a.ffprobe = a.findBin("ffprobe")
 }
 
-// findBin 查找可执行文件：优先程序同级目录，其次系统 PATH
+// findBin 查找可执行文件：优先内置（go:embed 释放），其次程序同级目录（兼容旧版随包分发），最后系统 PATH。
+// 内置版本随 exe 一起分发，用户机器无需预装 ffmpeg。
 func (a *App) findBin(name string) string {
+	if dir, err := extractBundled(); err == nil {
+		cand := filepath.Join(dir, name+".exe")
+		if _, err := os.Stat(cand); err == nil {
+			return cand
+		}
+	}
 	if exe, err := os.Executable(); err == nil {
 		cand := filepath.Join(filepath.Dir(exe), name+".exe")
 		if _, err := os.Stat(cand); err == nil {
